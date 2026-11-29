@@ -188,6 +188,16 @@ def classify(t, v):
             onset = ramp_onset(t, y, rm_s)
             cand.append((g, "sustained_rise", round(onset, 4)))
     if not cand:
+        # rule C: a short clear departure only at the very end is too little data to judge
+        q = max(5, n // 4)
+        ref = sorted(rm_s[:q])[q // 2]
+        tail = 0
+        while tail < n and rm_s[n - 1 - tail] > ref + MIN_STEP:
+            tail += 1
+        if 2 <= tail <= 5 and n - tail - 1 >= 0:
+            mid = (t[n - tail - 1] + t[n - tail]) / 2
+            if t[n - 1] - mid < 7.0:
+                return "insufficient_data", None
         return "no_change", None
     cand.sort(key=lambda c: -c[0])
     _, label, onset = cand[0]
