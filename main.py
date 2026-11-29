@@ -111,10 +111,12 @@ def classify(t, v):
 
     # spike: a run of readings clearly above the baseline, then recovery to the pre-spike level
     d = [yy - base for yy in y]
+    # 2 sigma per reading keeps a real spike in one run; the 3 sigma mean-elevation test below rejects noise runs
+    run_thr = max(SPIKE_RUN, 2 * sigma)
     runs = []
     cur = None
     for i in range(n):
-        if d[i] >= SPIKE_RUN:
+        if d[i] >= run_thr:
             if cur is None:
                 cur = [i, i]
             else:
@@ -132,7 +134,7 @@ def classify(t, v):
             ref = sum(y[:a]) / a
             el = sum(y[a:b + 1]) / cnt - ref
             post = y[b + 1:]
-            if (el >= SPIKE_ELEV and len(post) >= 3
+            if (el >= max(SPIKE_ELEV, 3 * sigma) and len(post) >= 3
                     and abs(sum(post) / len(post) - ref) < SPIKE_RECOVER):
                 onset = (t[a - 1] + t[a]) / 2
                 return "spike_recovery", round(onset, 4)
@@ -192,7 +194,8 @@ def classify(t, v):
         q = max(5, n // 4)
         ref = sorted(rm_s[:q])[q // 2]
         tail = 0
-        while tail < n and rm_s[n - 1 - tail] > ref + MIN_STEP:
+        # "clear" departure must also clear the noise, else noisy tails trip it
+        while tail < n and rm_s[n - 1 - tail] > ref + max(MIN_STEP, 3 * sigma):
             tail += 1
         if 2 <= tail <= 5 and n - tail - 1 >= 0:
             mid = (t[n - tail - 1] + t[n - tail]) / 2
